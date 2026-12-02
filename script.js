@@ -692,25 +692,44 @@ async function submitAdminLogin() {
     btn.innerText = "認証中...";
 
     try {
+        // 1. Firebase Auth で認証
         const cred = await fb.signInWithEmailAndPassword(fb.auth, email, pass);
-        sessionStorage.setItem('amakusa_admin_session', 'true');
-        await fb.setDoc(fb.doc(fb.db, "users", cred.user.uid), {
-            isAdmin: true,
-            email: cred.user.email
-        }, { merge: true });
 
+        // 2. セッションと管理者フラグをセット
+        sessionStorage.setItem('amakusa_admin_session', 'true');
         appState.isAdmin = true;
+
+        // 3. Firestoreのusersドキュメント更新（ルール制限があってもログイン自体は止めない）
+        try {
+            await fb.setDoc(fb.doc(fb.db, "users", cred.user.uid), {
+                isAdmin: true,
+                email: cred.user.email
+            }, { merge: true });
+        } catch (dbError) {
+            console.warn("Firestoreへの管理者フラグ保存をスキップしました:", dbError);
+        }
+
         updateAuthUI();
         startReportsListener();
 
         document.getElementById('adminEmailInput').value = "";
         document.getElementById('adminPassInput').value = "";
         closeModal('adminLoginModal');
-        alert("管理者としてログインしました。");
+
+        alert("管理者ログインに成功しました。");
         switchToAdminDashboard();
+
     } catch (error) {
-        console.error("管理者ログインエラー:", error);
-        alert("ログインに失敗しました。メールアドレスまたはパスワードが正しくありません。");
+        console.error("管理者ログインエラー:", error.code, error.message);
+        if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
+            alert("メールアドレスまたはパスワードが正しくありません。");
+        } else if (error.code === 'auth/invalid-email') {
+            alert("メールアドレスの形式が正しくありません。");
+        } else if (error.code === 'auth/too-many-requests') {
+            alert("試行回数が多すぎます。しばらく時間を置いてから再度お試しください。");
+        } else {
+            alert("ログインに失敗しました: " + error.message);
+        }
     } finally {
         btn.disabled = false;
         btn.innerText = "管理者ログイン";
