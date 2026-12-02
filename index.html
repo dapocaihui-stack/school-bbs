@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#004d40">
-    <title>天草工業掲示板 v7.0</title>
+    <title>天草工業掲示板 v8.0</title>
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="index.css">
@@ -13,12 +13,17 @@
 <body>
 
     <div class="ad-banner">
-        <div class="ad-content">【天工ニュース】本日の部活動は熱中症警戒アラートのため、こまめな水分補給を徹底してください。ネットマナーを守って楽しく利用しましょう！</div>
+        <div class="ad-content">【天工ニュース】本日の部活動は熱中症警戒アラートのため、こまめな水分補給を徹底してください。利用ガイドラインを守って楽しく利用しましょう！</div>
     </div>
 
     <nav class="navbar" id="mainNavbar">
-        <div class="nav-brand" onclick="goHome()">AMAKUSA TECH BBS <small>v7.0</small></div>
-        <button class="menu-toggle-btn" onclick="toggleMenu()"><i class="fa-solid fa-bars"></i></button>
+        <div class="nav-brand" onclick="goHome()">AMAKUSA TECH BBS <small>v8.0</small></div>
+        <div class="nav-actions">
+            <button class="nav-user-pill" id="navUserBtn" onclick="handleNavUserClick()">
+                <i class="fa-solid fa-right-to-bracket"></i> <span id="navUserLabel">ログイン / 登録</span>
+            </button>
+            <button class="menu-toggle-btn" onclick="toggleMenu()"><i class="fa-solid fa-bars"></i></button>
+        </div>
     </nav>
 
     <div id="sideMenu" class="side-menu">
@@ -27,15 +32,32 @@
             <button class="close-menu-btn" onclick="toggleMenu()">×</button>
         </div>
         <div class="menu-auth-status">
-            <span id="authStatus"><i class="fa-solid fa-user"></i> 一般ユーザー</span>
+            <div id="authStatus"><i class="fa-solid fa-user-slash"></i> ゲスト（未ログイン）</div>
+            <div id="authSubEmail" class="menu-user-sub">投稿・リアクションにはログインが必要です</div>
             <div id="reportAlert" class="hidden" onclick="switchToAdminDashboard(); toggleMenu();">
                 <i class="fa-solid fa-triangle-exclamation"></i> 未処理の通報があります！
             </div>
         </div>
         <ul class="menu-list">
+            <li id="menuGuestAuthItem">
+                <button class="btn-menu-user" onclick="openUserAuthModal('login'); toggleMenu();">
+                    <i class="fa-solid fa-right-to-bracket"></i> ログイン / 新規登録
+                </button>
+            </li>
+            <li id="menuUserProfileItem" class="hidden">
+                <button onclick="openProfileModal(); toggleMenu();">
+                    <i class="fa-solid fa-id-card"></i> プロフィール・表示名設定
+                </button>
+            </li>
+            <li id="menuUserLogoutItem" class="hidden">
+                <button onclick="logoutUser(); toggleMenu();" style="color: var(--danger);">
+                    <i class="fa-solid fa-right-from-bracket"></i> ログアウト
+                </button>
+            </li>
+            <li class="menu-divider"></li>
             <li><a href="https://sh.higo.ed.jp/amakusaths/" target="_blank" rel="noopener noreferrer" onclick="toggleMenu()"><i class="fa-solid fa-school"></i> 天草工業公式HP</a></li>
-            <li><button onclick="openModal('newsModal')"><i class="fa-solid fa-bullhorn"></i> お知らせ</button></li>
-            <li><button onclick="openModal('guidelineModal')"><i class="fa-solid fa-book-open"></i> ガイドライン</button></li>
+            <li><button onclick="openModal('newsModal'); toggleMenu();"><i class="fa-solid fa-bullhorn"></i> お知らせ</button></li>
+            <li><button onclick="openModal('guidelineModal'); toggleMenu();"><i class="fa-solid fa-scale-balanced"></i> 利用ガイドライン（規約）</button></li>
             <li><button onclick="toggleDarkMode()"><i class="fa-solid fa-moon"></i> <span id="darkText">ダークモード切替</span></button></li>
             <div id="adminMenuArea" class="hidden">
                 <li class="menu-divider"></li>
@@ -70,6 +92,12 @@
 
         <!-- カテゴリー選択（運動部・文化部・学校行事） -->
         <div id="categorySelectionPage">
+            <!-- お気に入りチャンネル一覧 -->
+            <div id="favoriteBarBox" class="favorite-bar-box hidden">
+                <h4><i class="fa-solid fa-star" style="color: #f59e0b;"></i> お気に入りチャンネル</h4>
+                <div id="favoriteChipsList" class="favorite-chips"></div>
+            </div>
+
             <div class="category-grid">
                 <div class="category-card" onclick="selectCategory('sports')">
                     <i class="fa-solid fa-person-running"></i>
@@ -114,7 +142,7 @@
                 <h2 id="clubTitle">部活名</h2>
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <span id="lockStatus" style="font-size:0.85rem; color:#64748b;"></span>
-                    <button class="btn btn-logout hidden" id="logoutBtn" onclick="logoutInternal()">認証ログアウト</button>
+                    <button class="btn btn-logout hidden" id="logoutBtn" onclick="logoutInternal()">部内ログアウト</button>
                 </div>
             </div>
 
@@ -155,20 +183,29 @@
                     <div class="right-bbs-panel">
                         <div class="post-list" id="postWindow"></div>
                         <div class="post-form-mini">
-                            <div class="form-row">
-                                <input type="text" id="userName" placeholder="名前" value="名無しさん" maxlength="20" style="flex: 1;">
-                                <select id="postTag" style="width: auto;">
-                                    <option value="【総合】">【総合】</option>
-                                    <option value="【連絡】">【連絡】</option>
-                                    <option value="【質問】">【質問】</option>
-                                    <option value="【試合結果】">【試合結果】</option>
-                                </select>
+                            <!-- 未ログイン時のロック表示 -->
+                            <div id="postLoginLockBox" class="login-lock-banner">
+                                <p style="margin-bottom: 8px; font-weight: bold;"><i class="fa-solid fa-lock"></i> 投稿・リアクションを行うにはログインが必要です</p>
+                                <button class="btn btn-primary" onclick="openUserAuthModal('login')"><i class="fa-solid fa-right-to-bracket"></i> ログイン / 新規登録する</button>
                             </div>
-                            <div class="form-row" style="margin-top: 8px; position: relative;">
-                                <textarea id="userMsg" rows="2" maxlength="500" placeholder="メッセージを入力（最大500文字・音声入力可）"></textarea>
-                                <div class="form-action-btns">
-                                    <button class="btn btn-mic" id="micBtn" onclick="toggleVoiceInput()" title="音声入力"><i class="fa-solid fa-microphone"></i></button>
-                                    <button class="btn btn-send" id="sendBtn" onclick="postMessage()" title="送信"><i class="fa-solid fa-paper-plane"></i></button>
+
+                            <!-- ログイン済みの投稿フォーム -->
+                            <div id="postFormFields" class="hidden">
+                                <div class="form-row">
+                                    <input type="text" id="userName" placeholder="表示名（ニックネーム）" value="名無しさん" maxlength="20" style="flex: 1;">
+                                    <select id="postTag" style="width: auto;">
+                                        <option value="【総合】">【総合】</option>
+                                        <option value="【連絡】">【連絡】</option>
+                                        <option value="【質問】">【質問】</option>
+                                        <option value="【試合結果】">【試合結果】</option>
+                                    </select>
+                                </div>
+                                <div class="form-row" style="margin-top: 8px; position: relative;">
+                                    <textarea id="userMsg" rows="2" maxlength="500" placeholder="メッセージを入力（最大500文字・音声入力可）"></textarea>
+                                    <div class="form-action-btns">
+                                        <button class="btn btn-mic" id="micBtn" onclick="toggleVoiceInput()" title="音声入力"><i class="fa-solid fa-microphone"></i></button>
+                                        <button class="btn btn-send" id="sendBtn" onclick="postMessage()" title="送信"><i class="fa-solid fa-paper-plane"></i></button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -226,42 +263,179 @@
         </div>
     </div>
 
+    <!-- 一般ユーザー ログイン・新規登録モーダル -->
+    <div id="userAuthModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="auth-tabs">
+                <div class="auth-tab active" id="authTabLogin" onclick="switchUserAuthTab('login')">ログイン</div>
+                <div class="auth-tab" id="authTabRegister" onclick="switchUserAuthTab('register')">新規アカウント登録</div>
+            </div>
+
+            <!-- ログインフォーム -->
+            <div id="userLoginPane">
+                <p style="font-size:0.82rem; color:#64748b; margin-bottom:12px;">登録済みのメールアドレスとパスワードでログインしてください。</p>
+                <input type="email" id="userLoginEmail" placeholder="メールアドレス" style="margin-bottom:8px;">
+                <input type="password" id="userLoginPass" placeholder="パスワード" style="margin-bottom:12px;">
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-primary" id="userLoginSubmitBtn" onclick="submitUserLogin()" style="flex:1;">ログイン</button>
+                    <button class="btn btn-admin" onclick="closeModal('userAuthModal')" style="flex:1;">閉じる</button>
+                </div>
+            </div>
+
+            <!-- 新規登録フォーム -->
+            <div id="userRegisterPane" class="hidden">
+                <p style="font-size:0.82rem; color:#64748b; margin-bottom:12px;">掲示板で使用するアカウントを作成します。パスワードは6文字以上で設定してください。</p>
+                <input type="text" id="userRegName" placeholder="表示名（ニックネーム・最大20文字）" maxlength="20" style="margin-bottom:8px;">
+                <input type="email" id="userRegEmail" placeholder="メールアドレス" style="margin-bottom:8px;">
+                <input type="password" id="userRegPass" placeholder="パスワード（6文字以上）" style="margin-bottom:10px;">
+                <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.8rem; margin-bottom:12px; cursor:pointer;">
+                    <input type="checkbox" id="userRegAgreeCheck" style="margin-top:3px;">
+                    <span><a href="javascript:void(0)" onclick="openModal('guidelineModal')" style="color:var(--primary); font-weight:bold;">天草工業掲示板 利用ガイドライン（規約）</a>の内容を確認し、同意します。</span>
+                </label>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-primary" id="userRegSubmitBtn" onclick="submitUserRegister()" style="flex:1;">アカウント登録</button>
+                    <button class="btn btn-admin" onclick="closeModal('userAuthModal')" style="flex:1;">閉じる</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- プロフィール設定モーダル -->
+    <div id="profileModal" class="modal hidden">
+        <div class="modal-content">
+            <h3><i class="fa-solid fa-id-card"></i> プロフィール設定</h3>
+            <p id="profileEmailDisplay" style="font-size:0.82rem; color:#64748b; margin:8px 0 12px;"></p>
+            <label style="font-size:0.82rem; font-weight:bold;">標準の表示名（ニックネーム）</label>
+            <input type="text" id="profileDisplayNameInput" maxlength="20" placeholder="ニックネームを入力" style="margin:6px 0 14px;">
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-primary" onclick="saveUserProfile()" style="flex:1;">保存する</button>
+                <button class="btn btn-admin" onclick="closeModal('profileModal')" style="flex:1;">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 投稿編集モーダル -->
+    <div id="editPostModal" class="modal hidden">
+        <div class="modal-content">
+            <h3><i class="fa-solid fa-pen-to-square"></i> 投稿内容を編集</h3>
+            <input type="hidden" id="editPostDocId">
+            <select id="editPostTag" style="margin:10px 0 8px;">
+                <option value="【総合】">【総合】</option>
+                <option value="【連絡】">【連絡】</option>
+                <option value="【質問】">【質問】</option>
+                <option value="【試合結果】">【試合結果】</option>
+            </select>
+            <textarea id="editPostText" rows="4" maxlength="500" placeholder="本文を入力してください" style="padding-right:10px;"></textarea>
+            <div style="display:flex; gap:10px; margin-top:14px;">
+                <button class="btn btn-primary" onclick="submitEditPost()" style="flex:1;">更新する</button>
+                <button class="btn btn-admin" onclick="closeModal('editPostModal')" style="flex:1;">キャンセル</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 管理者ログインモーダル（Firebase Auth連携） -->
     <div id="adminLoginModal" class="modal hidden">
         <div class="modal-content">
             <h3><i class="fa-solid fa-user-shield"></i> 管理者認証</h3>
-            <p style="font-size:0.8rem; color:#64748b; margin:8px 0 12px;">登録済みの管理者メールアドレスとパスワードを入力してください。</p>
+            <p style="font-size:0.8rem; color:#64748b; margin:8px 0 12px;">管理者権限を持つメールアドレスとパスワードを入力してください。</p>
             <input type="email" id="adminEmailInput" placeholder="管理者メールアドレス" style="margin-bottom:8px;">
             <input type="password" id="adminPassInput" placeholder="パスワード" style="margin-bottom:12px;">
             <div style="display:flex; gap:10px;">
-                <button class="btn btn-primary" id="adminLoginSubmitBtn" onclick="submitAdminLogin()" style="flex:1;">ログイン</button>
+                <button class="btn btn-primary" id="adminLoginSubmitBtn" onclick="submitAdminLogin()" style="flex:1;">管理者ログイン</button>
                 <button class="btn btn-admin" onclick="closeModal('adminLoginModal')" style="flex:1;">キャンセル</button>
             </div>
         </div>
     </div>
 
-    <!-- モーダル各種 -->
+    <!-- お知らせモーダル -->
     <div id="newsModal" class="modal hidden">
         <div class="modal-content">
             <h3>お知らせ</h3>
-            <p><strong>アップデート情報 v7.0（全校公開版）</strong><br>・全校の最新投稿一覧とNEWバッジを追加しました。<br>・「生徒会・学校行事」カテゴリーを追加しました。<br>・投稿へのリアクションボタン（👍🔥👏）と自分の投稿の削除機能を追加しました。</p>
+            <p style="font-size:0.9rem; line-height:1.6; margin-top:8px;">
+                <strong>アップデート情報 v8.0（アカウント認証・規約整備版）</strong><br>
+                ・一般ユーザー向けのログイン・新規アカウント登録機能を追加しました。<br>
+                ・1つの投稿に対するリアクションを1回までに制限しました。<br>
+                ・利用ガイドラインを正式な規約形式（第1条〜第12条）に改定しました。<br>
+                ・自分の投稿の編集機能、およびお気に入りチャンネル機能を追加しました。
+            </p>
             <button class="btn btn-primary" onclick="closeModal('newsModal')" style="margin-top:15px; width:100%;">閉じる</button>
         </div>
     </div>
 
+    <!-- 利用ガイドライン（正式規約形式）モーダル -->
     <div id="guidelineModal" class="modal hidden">
-        <div class="modal-content">
-            <h3>天草工業掲示板 利用ガイドライン</h3>
-            <p style="font-size:0.9rem; line-height:1.6; margin-top:8px;">
-                1. 個人名・連絡先などの個人情報は書き込まないこと。<br>
-                2. 誹謗中傷、いじめ、差別的な表現は厳禁です。<br>
-                3. 連投やスパム行為は禁止されています。<br>
-                4. 問題のある投稿を見つけた場合は「通報」ボタンを押してください。
-            </p>
-            <button class="btn btn-primary" onclick="closeModal('guidelineModal')" style="margin-top:15px; width:100%;">同意して閉じる</button>
+        <div class="modal-content modal-lg">
+            <h3><i class="fa-solid fa-scale-balanced"></i> 天草工業掲示板 利用ガイドライン（利用規約）</h3>
+            <div class="guideline-body">
+                <p>本ガイドライン（以下「本規約」といいます。）は、熊本県立天草工業高等学校の生徒および関係者向けに提供される「天草工業掲示板（AMAKUSA TECH BBS）」（以下「本サービス」といいます。）の利用条件を定めるものです。すべての利用者は、本規約に同意したうえで本サービスを利用するものとします。</p>
+
+                <h4>第1条（目的および適用）</h4>
+                <ol>
+                    <li>本サービスは、本校における部活動、生徒会活動、学校行事および進路情報等に関する円滑な情報共有と健全な交流を促進することを目的とします。</li>
+                    <li>本規約は、本サービスの閲覧、アカウント登録、投稿、返信、リアクションその他一切の利用行為に適用されます。</li>
+                </ol>
+
+                <h4>第2条（アカウント管理および認証）</h4>
+                <ol>
+                    <li>本サービスへの投稿、返信、リアクションおよび「部内連絡」機能の閲覧を行うには、所定のアカウント登録およびログインが必要です。</li>
+                    <li>利用者は、自己のメールアドレスおよびパスワードを厳重に管理するものとし、第三者に貸与、譲渡、または共有してはなりません。</li>
+                    <li>「部内連絡」チャンネルの閲覧パスワードは当該部活動等の顧問および部員のみに限定された機密情報であり、部外者への漏洩を固く禁じます。</li>
+                </ol>
+
+                <h4>第3条（個人情報の保護およびプライバシー尊重）</h4>
+                <ol>
+                    <li>本サービス上において、本人または第三者の氏名（フルネーム）、住所、電話番号、メールアドレス、LINE ID・SNSアカウントID、学籍番号、顔が判別できる無断撮影写真等の個人情報を書き込み、またはアップロードしてはなりません。</li>
+                    <li>集合写真や活動風景の画像を投稿する場合は、必ず被写体となるすべての人物および関係者の事前承諾を得るものとします。</li>
+                </ol>
+
+                <h4>第4条（禁止事項）</h4>
+                <p>利用者は、本サービスの利用にあたり、以下の各号に該当する行為またはそのおそれのある行為を行ってはなりません。</p>
+                <ol>
+                    <li>特定の個人、部活動、クラス、教職員または団体に対する誹謗中傷、侮辱、脅迫、いじめ、差別的表現その他名誉や信用を毀損する行為。</li>
+                    <li>わいせつな表現、暴力的・残虐な表現、犯罪行為を助長・誘発する表現を投稿する行為。</li>
+                    <li>政治活動、宗教活動、営利目的の宣伝・勧誘、またはチェーンメール・スパム行為。</li>
+                    <li>意味のない文字列の羅列や短時間での連続投稿（連投）等により、掲示板の閲覧および運営を妨害する行為。</li>
+                    <li>他者になりすまして投稿する行為、または虚偽の試合結果・連絡事項を流布する行為。</li>
+                    <li>不正アクセス、システムの脆弱性を突く行為、または本サービスのデータを改ざん・破壊する行為。</li>
+                    <li>その他、学校教育法、校則および公序良俗に反する一切の行為。</li>
+                </ol>
+
+                <h4>第5条（知的財産権および投稿データの取り扱い）</h4>
+                <ol>
+                    <li>利用者が本サービスに投稿した文章および画像等の著作権は、当該投稿を行った利用者に留保されます。ただし、利用者は本サービスの運営・表示・バックアップに必要な範囲において、無償での利用を許諾するものとします。</li>
+                    <li>第三者が著作権・肖像権を有するイラスト、写真、音楽、書籍の内容等を無断で転載してはなりません。</li>
+                </ol>
+
+                <h4>第6条（リアクション・アンケート機能の適正利用）</h4>
+                <ol>
+                    <li>投稿に対するリアクション機能は、健全な応援や共感を示すために利用するものとし、嫌がらせ目的での使用を禁じます。なお、公平性を保つため、1つの投稿に対して実行できるリアクションは1アカウントにつき1回までとします。</li>
+                    <li>部内アンケート機能は、日程調整や活動上の意思確認など正当な部活動運営のためにのみ作成・投票するものとします。</li>
+                </ol>
+
+                <h4>第7条（通報制度および管理者による措置）</h4>
+                <ol>
+                    <li>利用者は、本規約に違反する投稿や不適切なコンテンツを発見した場合、速やかに各投稿に設置された「通報」機能を通じて管理者へ報告するものとします。</li>
+                    <li>管理者は、通報を受けた場合または違反行為を確認した場合、事前の通知なく当該投稿の削除、編集、非表示化、または当該利用者のアカウント利用停止等の措置を講じることができます。</li>
+                    <li>悪質な権利侵害やいじめ・違法行為が確認された場合、学校指導部または関係機関へ情報を開示・報告することがあります。</li>
+                </ol>
+
+                <h4>第8条（免責事項）</h4>
+                <ol>
+                    <li>本サービスに投稿された情報の正確性、完全性、最新性について、運営および管理者は一切の保証を行いません。公式な行事日程や緊急連絡は、必ず学校の公式連絡網および顧問の指示を確認してください。</li>
+                    <li>利用者間または第三者との間で生じたトラブルや紛争について、運営および管理者は一切の責任を負いません。</li>
+                    <li>システム保守、通信障害、天災その他やむを得ない事由により本サービスが一時停止またはデータ消失した場合でも、運営および管理者は責任を負わないものとします。</li>
+                </ol>
+
+                <h4>第9条（本規約の変更）</h4>
+                <p>運営および管理者は、必要と判断した場合には、利用者への事前通知なく本規約を改定できるものとします。改定後の規約は、本サービス上に掲示した時点から効力を生じるものとします。</p>
+
+                <p style="text-align:right; margin-top:14px; font-size:0.8rem; color:#64748b;">制定・改定：2026年12月 天草工業掲示板運営委員会</p>
+            </div>
+            <button class="btn btn-primary" onclick="acceptGuidelines()" style="margin-top:15px; width:100%;">本ガイドライン（第1条〜第9条）に同意して閉じる</button>
         </div>
     </div>
 
+    <!-- アンケート作成モーダル -->
     <div id="createPollModal" class="modal hidden">
         <div class="modal-content">
             <h3>アンケートを作成</h3>
@@ -277,16 +451,37 @@
         </div>
     </div>
 
+    <!-- 返信モーダル -->
     <div id="replyModal" class="modal hidden">
         <div class="modal-content">
             <h3><i class="fa-solid fa-reply"></i> コメントへ返信</h3>
             <div id="replyTargetPreview" style="font-size:0.85rem; padding:8px; background:var(--bg); border-left:3px solid var(--primary); margin-bottom:12px;"></div>
             <input type="hidden" id="replyTargetPostId">
-            <input type="text" id="replyName" maxlength="20" placeholder="名前" value="名無しさん" style="margin-bottom:8px;">
+            <input type="text" id="replyName" maxlength="20" placeholder="表示名" value="名無しさん" style="margin-bottom:8px;">
             <textarea id="replyMsg" rows="3" maxlength="300" placeholder="返信内容を入力..."></textarea>
             <div style="display:flex; gap:10px; margin-top:15px;">
                 <button class="btn btn-primary" onclick="submitReply()" style="flex:1;">返信する</button>
                 <button class="btn btn-admin" onclick="closeModal('replyModal')" style="flex:1;">キャンセル</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 通報モーダル -->
+    <div id="reportModal" class="modal hidden">
+        <div class="modal-content">
+            <h3><i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> 投稿の通報</h3>
+            <p style="font-size:0.82rem; color:#64748b; margin:8px 0 12px;">ガイドライン違反に該当する理由を選択してください。</p>
+            <input type="hidden" id="reportTargetPostId">
+            <select id="reportReasonSelect" style="margin-bottom:12px;">
+                <option value="誹謗中傷・いじめ・不快な表現">誹謗中傷・いじめ・不快な表現（第4条違反）</option>
+                <option value="個人情報の掲載・無断撮影">個人情報の掲載・無断撮影（第3条違反）</option>
+                <option value="スパム・連投・荒らし行為">スパム・連投・荒らし行為（第4条違反）</option>
+                <option value="なりすまし・虚偽情報">なりすまし・虚偽情報（第4条違反）</option>
+                <option value="その他の規約違反">その他の規約違反</option>
+            </select>
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-del" onclick="submitReportPost()" style="flex:1; padding:10px;">通報を送信する</button>
+                <button class="btn btn-admin" onclick="closeModal('reportModal')" style="flex:1;">キャンセル</button>
             </div>
         </div>
     </div>
